@@ -14,7 +14,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libglib2.0-0 \
     && rm -rf /var/lib/apt/lists/*
 
-COPY ../requirements.txt .
+COPY requirements.txt .
 
 RUN pip install --no-cache-dir --upgrade pip && \
     pip install --no-cache-dir -r requirements.txt
@@ -26,12 +26,12 @@ from sentence_transformers import SentenceTransformer; \
 SentenceTransformer('BAAI/bge-m3'); \
 "
 
-COPY ../requirements-youtube.txt .
+COPY requirements-youtube.txt .
 
 RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg \
     && rm -rf /var/lib/apt/lists/* \
     && pip install --no-cache-dir -r requirements-youtube.txt
 
-COPY .. .
+COPY . .
 
-CMD ["python", "-m", "app.bot"]
+CMD ["python", "-m", "app.bot.bot"]

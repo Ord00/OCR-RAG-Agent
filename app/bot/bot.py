@@ -11,8 +11,8 @@ from aiogram.types import Message, Video
 from redis.asyncio import Redis
 from redis.exceptions import RedisError
 
-from app import youtube
 from app.bot import video_menu
+from app.youtube.youtube import router as youtube_router
 
 router = Router()
 router.message.filter(F.chat.type == ChatType.PRIVATE)
@@ -158,7 +158,7 @@ async def main():
 
     dispatcher = Dispatcher()
     dispatcher.include_router(video_menu.router)
-    dispatcher.include_router(youtube.router)
+    dispatcher.include_router(youtube_router)
     dispatcher.include_router(router)
 
     async with (
