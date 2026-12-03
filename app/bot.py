@@ -11,7 +11,7 @@ from aiogram.types import Message, Video
 from redis.asyncio import Redis
 from redis.exceptions import RedisError
 
-from . import video_menu
+from . import video_menu, youtube
 
 
 router = Router()
@@ -53,8 +53,8 @@ async def recognize_video(
 @router.message(CommandStart())
 async def start(message: Message):
     await message.answer(
-        "Отправь видео с субтитрами. После обработки открой /videos, "
-        "выбери ролик и задай вопрос. Через /videos можно сменить ролик."
+        "Отправь видеофайл или ссылку на ролик YouTube отдельным сообщением. "
+        "После обработки открой /videos, выбери ролик и задай вопрос."
     )
 
 
@@ -112,6 +112,7 @@ async def handle_question(
             video_id = original.video.file_unique_id
         else:
             video_id = await selection.get(video_menu.active_key(user_id))
+
     except RedisError:
         logger.exception("Не удалось прочитать выбор пользователя %s", user_id)
         await message.answer("Не удалось прочитать выбор. Попробуй позже.")
@@ -156,9 +157,8 @@ async def main():
     redis_url = os.getenv("REDIS_URL", "redis://127.0.0.1:6379/0")
 
     dispatcher = Dispatcher()
-
-    # Обработчик /videos регистрируется раньше общего обработчика текста.
     dispatcher.include_router(video_menu.router)
+    dispatcher.include_router(youtube.router)
     dispatcher.include_router(router)
 
     async with (

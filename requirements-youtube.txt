@@ -1,0 +1,1 @@
+yt-dlp[default,deno]==2026.11.23
