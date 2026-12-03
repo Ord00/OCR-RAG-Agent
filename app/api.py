@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field, StringConstraints, model_validator
 
 from rag import service
 
-from recognize import router as ocr_router
+from .recognize import router as ocr_router
 
 
 app = FastAPI(title="OCR-RAG service")
