@@ -1,8 +1,8 @@
-from loaden import load_config
+import os
 
-config = load_config("config.yaml")
 
-CACHE_HOST = config["cache"]["host"]
-CACHE_PORT = int(config["cache"]["port"])
-DB_HOST = config["database"]["host"]
-DB_PORT = int(config["database"]["port"])
+CACHE_HOST = os.getenv("CACHE_HOST", "localhost")
+CACHE_PORT = int(os.getenv("CACHE_PORT", "6379"))
+
+DB_HOST = os.getenv("DB_HOST", "localhost")
+DB_PORT = int(os.getenv("DB_PORT", "19530"))

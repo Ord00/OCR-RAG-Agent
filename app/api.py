@@ -5,10 +5,14 @@ from typing import Annotated
 from fastapi import FastAPI, HTTPException, Path
 from pydantic import BaseModel, Field, StringConstraints, model_validator
 
-from rag import model as rag
+from rag import service
+
+from .recognize import router as ocr_router
 
 
 app = FastAPI(title="OCR-RAG service")
+app.include_router(ocr_router)
+
 logger = logging.getLogger(__name__)
 model_lock = Lock()
 
@@ -49,7 +53,11 @@ class VideoItem(BaseModel):
 class QuestionRequest(BaseModel):
     question: Annotated[
         str,
-        StringConstraints(strip_whitespace=True, min_length=1, max_length=4000),
+        StringConstraints(
+            strip_whitespace=True,
+            min_length=1,
+            max_length=4000,
+        ),
     ]
 
 
@@ -64,17 +72,21 @@ class AnswerResponse(BaseModel):
     sources: list[Source]
 
 
-@app.put("/users/{user_id}/videos/{video_id}/subtitles", response_model=IndexResponse)
+@app.put(
+    "/users/{user_id}/videos/{video_id}/subtitles",
+    response_model=IndexResponse,
+)
 def index_subtitles(user_id: UserId, video_id: VideoId, body: IndexRequest):
     lines = [line.model_dump() for line in body.lines if line.text.strip()]
+
     if not lines:
         raise HTTPException(422, "В субтитрах нет текста.")
 
     try:
         with model_lock:
-            chunks = rag.index_video(
-                f"{user_id}:{video_id}",
-                lines,
+            chunks = service.index_video(
+                key=f"{user_id}:{video_id}",
+                lines=lines,
                 title=body.title,
             )
     except Exception as exc:
@@ -84,21 +96,30 @@ def index_subtitles(user_id: UserId, video_id: VideoId, body: IndexRequest):
     return IndexResponse(chunks=chunks)
 
 
-@app.get("/users/{user_id}/videos", response_model=list[VideoItem])
+@app.get(
+    "/users/{user_id}/videos",
+    response_model=list[VideoItem],
+)
 def get_user_videos(user_id: UserId):
     try:
         with model_lock:
-            return rag.list_videos(user_id)
+            return service.list_videos(user_id)
     except Exception as exc:
         logger.exception("Ошибка чтения списка пользователя %s", user_id)
         raise HTTPException(503, "Список видео временно недоступен.") from exc
 
 
-@app.post("/users/{user_id}/videos/{video_id}/questions", response_model=AnswerResponse)
+@app.post(
+    "/users/{user_id}/videos/{video_id}/questions",
+    response_model=AnswerResponse,
+)
 def ask_question(user_id: UserId, video_id: VideoId, body: QuestionRequest):
     try:
         with model_lock:
-            result = rag.ask(f"{user_id}:{video_id}", body.question)
+            result = service.ask(
+                key=f"{user_id}:{video_id}",
+                question=body.question,
+            )
     except Exception as exc:
         logger.exception("Ошибка ответа по %s:%s", user_id, video_id)
         raise HTTPException(503, "Сервис ответов временно недоступен.") from exc

@@ -11,12 +11,13 @@ from aiogram.types import Message, Video
 from redis.asyncio import Redis
 from redis.exceptions import RedisError
 
-import video_menu
+from . import video_menu
+
 
 router = Router()
 router.message.filter(F.chat.type == ChatType.PRIVATE)
-logger = logging.getLogger(__name__)
 
+logger = logging.getLogger(__name__)
 RAG_API_URL = os.getenv("RAG_API_URL", "http://127.0.0.1:8000").rstrip("/")
 
 
@@ -30,7 +31,6 @@ async def recognize_video(
     video: Video,
     ocr_url: str,
 ) -> list[dict]:
-    """OCR_URL принимает multipart-поле video и возвращает {"lines": [...]}."""
     with TemporaryFile() as file:
         await bot.download(video, destination=file)
         file.seek(0)
@@ -73,12 +73,13 @@ async def handle_video(
     )[:256]
 
     url = video_url(message.from_user.id, video.file_unique_id)
-    await message.answer("Видео получено. Распознаю субтитры.")
+    await message.answer("Видео получено. Распознаю текст.")
 
     try:
         lines = await recognize_video(bot, http, video, ocr_url)
+
         if not lines:
-            await message.answer("В видео не удалось распознать субтитры.")
+            await message.answer("В видео не удалось распознать текст.")
             return
 
         response = await http.put(
@@ -86,9 +87,12 @@ async def handle_video(
             json={"lines": lines, "title": title},
         )
         response.raise_for_status()
+
     except Exception:
         logger.exception("Ошибка обработки видео %s", video.file_unique_id)
-        await message.answer("Не удалось обработать видео. Попробуй отправить его ещё раз.")
+        await message.answer(
+            "Не удалось обработать видео. Попробуй отправить его ещё раз."
+        )
         return
 
     await message.answer(f"Видео «{title}» готово. Выбери его в /videos.")
@@ -103,14 +107,13 @@ async def handle_question(
     user_id = message.from_user.id
     original = message.reply_to_message
 
-    # Явный ответ на видео относится к этому ролику и сохраняет
-    # выбор из меню для следующих обычных сообщений.
     try:
         if original and original.video:
             video_id = original.video.file_unique_id
         else:
             video_id = await selection.get(video_menu.active_key(user_id))
     except RedisError:
+        logger.exception("Не удалось прочитать выбор пользователя %s", user_id)
         await message.answer("Не удалось прочитать выбор. Попробуй позже.")
         return
 
@@ -135,6 +138,7 @@ async def handle_question(
 
         response.raise_for_status()
         answer = response.json()["answer"]
+
     except (httpx.HTTPError, ValueError, KeyError):
         logger.exception("Не удалось получить ответ по видео %s", video_id)
         await message.answer("Сервис ответов временно недоступен. Попробуй позже.")
@@ -148,12 +152,12 @@ async def main():
     logging.basicConfig(level=logging.INFO)
 
     token = os.environ["BOT_TOKEN"]
-    ocr_url = os.environ["OCR_URL"]
+    ocr_url = os.getenv("OCR_URL", f"{RAG_API_URL}/recognize")
     redis_url = os.getenv("REDIS_URL", "redis://127.0.0.1:6379/0")
 
     dispatcher = Dispatcher()
 
-    # /videos должен обрабатываться раньше общего обработчика F.text.
+    # Обработчик /videos регистрируется раньше общего обработчика текста.
     dispatcher.include_router(video_menu.router)
     dispatcher.include_router(router)
 

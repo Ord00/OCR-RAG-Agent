@@ -10,6 +10,7 @@ from langchain_core.documents import Document
 from langchain_core.output_parsers import StrOutputParser
 from langchain_core.prompts import ChatPromptTemplate
 
+
 EMBED_MODEL = os.getenv("EMBED_MODEL", "BAAI/bge-m3")
 EMBED_DEVICE = os.getenv("EMBED_DEVICE", "cuda")
 LLM_MODEL = os.getenv("LLM_MODEL", "ollama:qwen3.5:9b")
@@ -28,11 +29,11 @@ def _ts(sec: float) -> str:
 
     if hours:
         return f"{hours}:{minutes:02d}:{seconds:02d}"
+
     return f"{minutes:02d}:{seconds:02d}"
 
 
 def clean_lines(lines: list[dict]) -> list[dict]:
-    """Убирает пустые строки и объединяет соседние OCR-дубликаты."""
     result = []
 
     for line in sorted(lines, key=lambda item: item["start"]):
@@ -53,8 +54,10 @@ def clean_lines(lines: list[dict]) -> list[dict]:
 
             if similarity >= 0.9 and start - previous["end"] <= 2.0:
                 previous["end"] = max(previous["end"], end)
+
                 if len(text) > len(previous["text"]):
                     previous["text"] = text
+
                 continue
 
         result.append({"start": start, "end": end, "text": text})
@@ -63,7 +66,6 @@ def clean_lines(lines: list[dict]) -> list[dict]:
 
 
 def make_chunks(video_id: str, lines: list[dict]) -> list[Document]:
-    """Группирует строки и сохраняет таймкод каждой строки для ответа LLM."""
     docs = []
     first = 0
 
@@ -82,7 +84,8 @@ def make_chunks(video_id: str, lines: list[dict]) -> list[Document]:
 
         group = lines[first:last]
         timed_text = "\n".join(
-            f"[{_ts(line['start'])}] {line['text']}" for line in group
+            f"[{_ts(line['start'])}] {line['text']}"
+            for line in group
         )
 
         docs.append(
@@ -120,7 +123,10 @@ def get_embeddings():
     return HuggingFaceEmbeddings(
         model_name=EMBED_MODEL,
         model_kwargs=model_kwargs,
-        encode_kwargs={"normalize_embeddings": True, "batch_size": 16},
+        encode_kwargs={
+            "normalize_embeddings": True,
+            "batch_size": 16,
+        },
     )
 
 
@@ -134,15 +140,13 @@ def get_store() -> Chroma:
 
 
 def index_video(
-        video_id: str,
-        lines: list[dict],
-        title: str | None = None,
+    video_id: str,
+    lines: list[dict],
+    title: str | None = None,
 ) -> int:
-    """
-    Индексирует одно видео. API передаёт ключ в формате user_id:video_id.
-    Вызов index_video(video_id, lines) из example.py также поддерживается.
-    """
+    """Индексация в локальную Chroma, в том числе для rag/example.py."""
     docs = make_chunks(video_id, clean_lines(lines))
+
     if docs and title:
         docs[0].metadata["title"] = title
 
@@ -150,8 +154,6 @@ def index_video(
     old_ids = set(store.get(where={"video_id": video_id}, include=[])["ids"])
     new_ids = [f"{video_id}:{doc.metadata['chunk']}" for doc in docs]
 
-    # Chroma обновляет документы с существующими ID. Старые лишние
-    # фрагменты удаляем после записи нового набора.
     if docs:
         store.add_documents(docs, ids=new_ids)
 
@@ -163,7 +165,6 @@ def index_video(
 
 
 def list_videos(user_id: int) -> list[dict[str, str]]:
-    """Возвращает по одной записи на каждое видео пользователя."""
     store = get_store()
     prefix = f"{user_id}:"
     videos = []
@@ -183,19 +184,20 @@ def list_videos(user_id: int) -> list[dict[str, str]]:
             key = row["video_id"]
             if key.startswith(prefix):
                 video_id = key[len(prefix):]
-                videos.append(
-                    {
-                        "video_id": video_id,
-                        "title": row.get("title") or f"Видео {video_id}",
-                    }
-                )
+                videos.append({
+                    "video_id": video_id,
+                    "title": row.get("title") or f"Видео {video_id}",
+                })
 
         if len(rows) < batch_size:
             break
 
         offset += len(rows)
 
-    return sorted(videos, key=lambda item: (item["title"].casefold(), item["video_id"]))
+    return sorted(
+        videos,
+        key=lambda item: (item["title"].casefold(), item["video_id"]),
+    )
 
 
 PROMPT = ChatPromptTemplate.from_messages(
@@ -247,19 +249,18 @@ def get_llm():
     return init_chat_model(LLM_MODEL, temperature=0.1)
 
 
-def ask(video_id: str, question: str, k: int = TOP_K) -> dict:
-    docs = get_store().similarity_search(
-        question,
-        k=k,
-        filter={"video_id": video_id},
-    )
-
+def answer_from_docs(docs: list[Document], question: str) -> dict:
     if not docs:
-        return {"answer": "Это видео ещё не проиндексировано.", "sources": []}
+        return {
+            "answer": "Это видео ещё не проиндексировано.",
+            "sources": [],
+        }
 
-    docs.sort(key=lambda doc: doc.metadata["start"])
+    docs = sorted(docs, key=lambda doc: doc.metadata["start"])
+
     context = "\n\n".join(
-        doc.metadata.get("timed_text", doc.page_content) for doc in docs
+        doc.metadata.get("timed_text", doc.page_content)
+        for doc in docs
     )
 
     chain = PROMPT | get_llm() | StrOutputParser()
@@ -276,3 +277,12 @@ def ask(video_id: str, question: str, k: int = TOP_K) -> dict:
             for doc in docs
         ],
     }
+
+
+def ask(video_id: str, question: str, k: int = TOP_K) -> dict:
+    docs = get_store().similarity_search(
+        question,
+        k=k,
+        filter={"video_id": video_id},
+    )
+    return answer_from_docs(docs, question)

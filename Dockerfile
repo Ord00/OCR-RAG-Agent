@@ -26,4 +26,4 @@ SentenceTransformer('BAAI/bge-m3'); \
 
 COPY . .
 
-CMD ["python", "main.py"]
+CMD ["python", "-m", "app.bot"]

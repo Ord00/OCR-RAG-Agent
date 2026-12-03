@@ -10,8 +10,8 @@ from aiogram.types import (
     InlineKeyboardMarkup,
     Message,
 )
-from redis.asyncio import Redis
-from redis.exceptions import RedisError
+from video_cache.asyncio import Redis
+from video_cache.exceptions import RedisError
 
 
 router = Router()

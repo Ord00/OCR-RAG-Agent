@@ -6,10 +6,46 @@ services:
       context: .
       dockerfile: Dockerfile
     environment:
-      - REDIS_HOST=redis
-      - MILVUS_HOST=standalone
-      - TELEGRAM_TOKEN=${TELEGRAM_TOKEN}
+      BOT_TOKEN: ${BOT_TOKEN:-${TELEGRAM_TOKEN:-}}
+      REDIS_URL: redis://redis:6379/0
+      RAG_API_URL: http://api:8000
+      OCR_URL: http://api:8000/recognize
+    depends_on:
+      api:
+        condition: service_started
+      redis:
+        condition: service_healthy
+    networks:
+      - app-network
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command:
+      - uvicorn
+      - app.api:app
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8000"
+      - --workers
+      - "1"
+    environment:
+      CACHE_HOST: redis
+      CACHE_PORT: "6379"
+      DB_HOST: standalone
+      DB_PORT: "19530"
+      EMBED_DEVICE: ${EMBED_DEVICE:-cpu}
+      LLM_MODEL: ${LLM_MODEL:-ollama:qwen3.5:9b}
+      OLLAMA_HOST: ${OLLAMA_HOST:-http://host.docker.internal:11434}
+      DASHSCOPE_API_KEY: ${DASHSCOPE_API_KEY:-}
+      VIDEO_CATALOG: /data/video_catalog.sqlite3
+      CHROMA_DIR: /data/chroma_db
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     volumes:
+      - rag-data:/data
       - easyocr-cache:/root/.EasyOCR
     depends_on:
       redis:
@@ -21,16 +57,16 @@ services:
 
   redis:
     image: redis:7-alpine
-    command: [ "redis-server", "--appendonly", "yes" ]
+    command: ["redis-server", "--appendonly", "yes"]
     volumes:
       - redis-data:/data
-    networks:
-      - app-network
     healthcheck:
-      test: [ "CMD", "redis-cli", "ping" ]
+      test: ["CMD", "redis-cli", "ping"]
       interval: 5s
       timeout: 3s
       retries: 5
+    networks:
+      - app-network
 
   milvus-volume-init:
     image: *milvus-image
@@ -46,7 +82,6 @@ services:
         gid="$$(id -g milvus)"
         marker="/var/lib/milvus/.milvus-volume-owner-$${uid}-$${gid}"
         if [ ! -e "$${marker}" ]; then
-          echo "Preparing /var/lib/milvus for $${uid}:$${gid}"
           chown -R "$${uid}:$${gid}" /var/lib/milvus
           touch "$${marker}"
           chown "$${uid}:$${gid}" "$${marker}"
@@ -58,13 +93,18 @@ services:
     container_name: milvus-etcd
     image: quay.io/coreos/etcd:v3.5.25
     environment:
-      - ETCD_AUTO_COMPACTION_MODE=revision
-      - ETCD_AUTO_COMPACTION_RETENTION=1000
-      - ETCD_QUOTA_BACKEND_BYTES=4294967296
-      - ETCD_SNAPSHOT_COUNT=50000
+      ETCD_AUTO_COMPACTION_MODE: revision
+      ETCD_AUTO_COMPACTION_RETENTION: "1000"
+      ETCD_QUOTA_BACKEND_BYTES: "4294967296"
+      ETCD_SNAPSHOT_COUNT: "50000"
     volumes:
       - etcd-data:/etcd
-    command: etcd -advertise-client-urls=http://etcd:2379 -listen-client-urls http://0.0.0.0:2379 --data-dir /etcd
+    command:
+      - etcd
+      - -advertise-client-urls=http://etcd:2379
+      - -listen-client-urls=http://0.0.0.0:2379
+      - --data-dir
+      - /etcd
     healthcheck:
       test: ["CMD", "etcdctl", "endpoint", "health"]
       interval: 30s
@@ -83,7 +123,7 @@ services:
       - "9001:9001"
       - "9000:9000"
     volumes:
-      - minio-data/volumes/minio:/minio_data
+      - minio-data:/minio_data
     command: minio server /minio_data --console-address ":9001"
     healthcheck:
       test: ["CMD", "mc", "ready", "local"]
@@ -98,22 +138,22 @@ services:
     image: *milvus-image
     command: ["milvus", "run", "standalone"]
     security_opt:
-    - seccomp:unconfined
+      - seccomp:unconfined
     environment:
       MINIO_REGION: us-east-1
       ETCD_ENDPOINTS: etcd:2379
       MINIO_ADDRESS: minio:9000
     volumes:
       - milvus-data:/var/lib/milvus
+    ports:
+      - "19530:19530"
+      - "9091:9091"
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:9091/healthz"]
       interval: 30s
       start_period: 90s
       timeout: 20s
       retries: 3
-    ports:
-      - "19530:19530"
-      - "9091:9091"
     depends_on:
       milvus-volume-init:
         condition: service_completed_successfully
@@ -125,16 +165,12 @@ services:
       - app-network
 
 volumes:
+  rag-data:
   easyocr-cache:
-    driver: local
   redis-data:
-    driver: local
   etcd-data:
-    driver: local
   minio-data:
-    driver: local
   milvus-data:
-    driver: local
 
 networks:
   app-network:
