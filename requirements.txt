@@ -4,7 +4,7 @@ langchain-chroma
 langchain-huggingface
 langchain-ollama
 langchain-openai
-langchain-milvus>=0.3,<0.4
+langchain-milvus==0.4.0
 sentence-transformers
 fastapi>=0.115
 uvicorn[standard]
