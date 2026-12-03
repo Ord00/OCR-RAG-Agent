@@ -11,8 +11,8 @@ from aiogram.types import Message, Video
 from redis.asyncio import Redis
 from redis.exceptions import RedisError
 
-from . import video_menu, youtube
-
+from app import youtube
+from app.bot import video_menu
 
 router = Router()
 router.message.filter(F.chat.type == ChatType.PRIVATE)

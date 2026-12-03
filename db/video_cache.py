@@ -10,6 +10,7 @@ logger = logging.getLogger(__name__)
 
 
 class VideoCache:
+    # TODO понять, нужно ли это переносить в env.
     def __init__(self, host: str, port: int, ttl_days: int = 7):
         self.client = Redis(
             host=host,

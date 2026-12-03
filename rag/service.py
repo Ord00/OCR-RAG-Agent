@@ -7,7 +7,7 @@ from contextlib import closing
 from pathlib import Path
 
 from config import DB_PORT
-from milvus import VideoVectorStore
+from db.milvus import VideoVectorStore
 
 from . import model
 

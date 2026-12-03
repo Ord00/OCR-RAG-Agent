@@ -1,10 +1,11 @@
 x-milvus-image: &milvus-image milvusdb/milvus:v3.0.5
 
 services:
+  # TODO разобраться, почему используется один и тот же Dockerfile для двух микросервисов.
   bot:
     build:
       context: .
-      dockerfile: Dockerfile
+      dockerfile: app/Dockerfile
     environment:
       BOT_TOKEN: ${BOT_TOKEN:-${TELEGRAM_TOKEN:-}}
       REDIS_URL: redis://redis:6379/0
@@ -21,7 +22,7 @@ services:
   api:
     build:
       context: .
-      dockerfile: Dockerfile
+      dockerfile: app/Dockerfile
     command:
       - uvicorn
       - app.api:app

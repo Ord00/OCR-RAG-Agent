@@ -10,7 +10,6 @@ from langchain_core.documents import Document
 from langchain_core.output_parsers import StrOutputParser
 from langchain_core.prompts import ChatPromptTemplate
 
-
 EMBED_MODEL = os.getenv("EMBED_MODEL", "BAAI/bge-m3")
 EMBED_DEVICE = os.getenv("EMBED_DEVICE", "cuda")
 LLM_MODEL = os.getenv("LLM_MODEL", "ollama:qwen3.5:9b")
@@ -140,9 +139,9 @@ def get_store() -> Chroma:
 
 
 def index_video(
-    video_id: str,
-    lines: list[dict],
-    title: str | None = None,
+        video_id: str,
+        lines: list[dict],
+        title: str | None = None,
 ) -> int:
     """Индексация в локальную Chroma, в том числе для rag/example.py."""
     docs = make_chunks(video_id, clean_lines(lines))
