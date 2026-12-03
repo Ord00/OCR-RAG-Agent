@@ -4,8 +4,8 @@ services:
   # TODO разобраться, почему используется один и тот же Dockerfile для двух микросервисов.
   bot:
     build:
-      context: app
-      dockerfile: bot/Dockerfile
+      context: .
+      dockerfile: app/bot/Dockerfile
     environment:
       BOT_TOKEN: ${BOT_TOKEN:-${TELEGRAM_TOKEN:-}}
       REDIS_URL: redis://redis:6379/0
@@ -21,8 +21,8 @@ services:
 
   api:
     build:
-      context: app
-      dockerfile: api/Dockerfile
+      context: .
+      dockerfile: app/api/Dockerfile
     environment:
       CACHE_HOST: redis
       CACHE_PORT: "6379"

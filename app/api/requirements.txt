@@ -13,4 +13,3 @@ redis>=5
 easyocr>=1.7,<2
 opencv-python-headless
 python-multipart
--r requirements-youtube.txt
