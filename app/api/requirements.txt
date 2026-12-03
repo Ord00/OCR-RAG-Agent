@@ -1,0 +1,16 @@
+langchain>=1.0,<2
+langchain-core
+langchain-chroma
+langchain-huggingface
+langchain-ollama
+langchain-openai
+langchain-milvus==0.4.0
+sentence-transformers
+fastapi>=0.115
+uvicorn[standard]
+pydantic>=2,<3
+redis>=5
+easyocr>=1.7,<2
+opencv-python-headless
+python-multipart
+-r requirements-youtube.txt
