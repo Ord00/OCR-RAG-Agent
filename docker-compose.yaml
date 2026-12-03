@@ -37,8 +37,8 @@ services:
       DB_HOST: standalone
       DB_PORT: "19530"
       EMBED_DEVICE: ${EMBED_DEVICE:-cpu}
-      LLM_MODEL: ${LLM_MODEL:-ollama:qwen3.5:9b}
-      OLLAMA_HOST: ${OLLAMA_HOST:-http://host.docker.internal:11434}
+      LLM_MODEL: "ollama:qwen3.5:9b"
+      OLLAMA_HOST: "http://ollama:11434"
       DASHSCOPE_API_KEY: ${DASHSCOPE_API_KEY:-}
       VIDEO_CATALOG: /data/video_catalog.sqlite3
       CHROMA_DIR: /data/chroma_db
@@ -52,6 +52,32 @@ services:
         condition: service_healthy
       standalone:
         condition: service_healthy
+      ollama-init:
+        condition: service_completed_successfully
+    networks:
+      - app-network
+
+  ollama:
+    image: ollama/ollama:latest
+    volumes:
+      - ollama-data:/root/.ollama
+    healthcheck:
+      test: [ "CMD", "ollama", "list" ]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    networks:
+      - app-network
+
+  ollama-init:
+    image: ollama/ollama:latest
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+    command: [ "pull", "qwen3.5:9b" ]
+    depends_on:
+      ollama:
+        condition: service_healthy
+    restart: "no"
     networks:
       - app-network
 
@@ -171,6 +197,7 @@ volumes:
   etcd-data:
   minio-data:
   milvus-data:
+  ollama-data:
 
 networks:
   app-network:
