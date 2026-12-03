@@ -11,7 +11,7 @@ from aiogram.types import Message, Video
 from redis.asyncio import Redis
 from redis.exceptions import RedisError
 
-from . import video_menu
+import video_menu
 
 
 router = Router()
