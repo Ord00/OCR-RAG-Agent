@@ -5,9 +5,9 @@ from typing import Annotated
 from fastapi import FastAPI, HTTPException, Path
 from pydantic import BaseModel, Field, StringConstraints, model_validator
 
-from rag import service
+from backend.service import service
 
-from app.ocr.recognize import router as ocr_router
+from backend.ocr.recognize import router as ocr_router
 
 
 app = FastAPI(title="OCR-RAG service")

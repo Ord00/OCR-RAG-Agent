@@ -4,8 +4,8 @@ services:
   # TODO разобраться, почему используется один и тот же Dockerfile для двух микросервисов.
   bot:
     build:
-      context: .
-      dockerfile: app/bot/Dockerfile
+      context: bot
+      dockerfile: Dockerfile
     environment:
       BOT_TOKEN: ${BOT_TOKEN:-${TELEGRAM_TOKEN:-}}
       REDIS_URL: redis://redis:6379/0
@@ -19,10 +19,10 @@ services:
     networks:
       - app-network
 
-  api:
+  backend:
     build:
-      context: .
-      dockerfile: app/api/Dockerfile
+      context: backend
+      dockerfile: Dockerfile
     environment:
       CACHE_HOST: redis
       CACHE_PORT: "6379"
@@ -34,6 +34,7 @@ services:
       DASHSCOPE_API_KEY: ${DASHSCOPE_API_KEY:-}
       VIDEO_CATALOG: /data/video_catalog.sqlite3
       CHROMA_DIR: /data/chroma_db
+      HF_TOKEN: ${HF_TOKEN}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:

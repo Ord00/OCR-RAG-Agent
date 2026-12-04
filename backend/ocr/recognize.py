@@ -6,8 +6,8 @@ from tempfile import TemporaryDirectory
 from fastapi import APIRouter, HTTPException, UploadFile
 from starlette.concurrency import run_in_threadpool
 
-from config import CACHE_HOST, CACHE_PORT
-from db.video_cache import VideoCache
+from backend.config import CACHE_HOST, CACHE_PORT
+from backend.db.video_cache import VideoCache
 
 
 router = APIRouter()
@@ -22,7 +22,7 @@ def get_reader():
 
 
 def extract_lines(video_bytes: bytes) -> list[dict]:
-    from app.ocr.ocr import extract_text_from_video
+    from backend.ocr.ocr import extract_text_from_video
 
     with TemporaryDirectory() as directory:
         path = Path(directory) / "upload.mp4"

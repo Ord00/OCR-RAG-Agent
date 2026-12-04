@@ -6,10 +6,10 @@ import sqlite3
 from contextlib import closing
 from pathlib import Path
 
-from config import DB_PORT
-from db.milvus import VideoVectorStore
+from backend.config import DB_PORT
+from backend.db.milvus import VideoVectorStore
 
-from . import model
+from backend.rag import model
 
 
 logger = logging.getLogger(__name__)

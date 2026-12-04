@@ -16,10 +16,6 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 RUN python -c "import easyocr; easyocr.Reader(['ru', 'en'], gpu=False); from sentence_transformers import SentenceTransformer; SentenceTransformer('BAAI/bge-m3')"
 
-COPY config.py ./
-COPY app/api/*.py ./app/api/
-COPY app/ocr/*.py ./app/ocr/
-COPY db/*.py ./db/
-COPY rag/*.py ./rag/
+COPY ../backend/ ./
 
-CMD ["python", "-m", "uvicorn", "app.api.api:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1"]
+CMD ["python", "-m", "uvicorn", "api.api:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1"]
