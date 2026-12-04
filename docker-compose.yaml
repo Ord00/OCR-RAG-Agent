@@ -42,12 +42,13 @@ services:
       CHUNK_CHARS: 800
       OVERLAP_LINES: 1
       TOP_K: 5
-      HF_TOKEN: ${HF_TOKEN}
+      HF_TOKEN: ${HF_TOKEN:-}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:
       - rag-data:/data
       - easyocr-cache:/root/.EasyOCR
+      - hf-cache:/root/.cache/huggingface
     depends_on:
       redis:
         condition: service_healthy
@@ -194,6 +195,7 @@ services:
 volumes:
   rag-data:
   easyocr-cache:
+  hf-cache:
   redis-data:
   etcd-data:
   minio-data:
