@@ -1,3 +1,5 @@
+# Обслуживает POST /recognize и повторно использует результат OCR из Redis.
+
 import asyncio
 from functools import lru_cache
 from pathlib import Path
@@ -14,6 +16,7 @@ router = APIRouter()
 ocr_lock = asyncio.Lock()
 
 
+"""Возвращает общий для процесса CPU-распознаватель русского и английского текста."""
 @lru_cache(maxsize=1)
 def get_reader():
     import easyocr
@@ -21,6 +24,7 @@ def get_reader():
     return easyocr.Reader(["ru", "en"], gpu=False)
 
 
+"""Преобразует содержимое видео в строки для индексации."""
 def extract_lines(video_bytes: bytes) -> list[dict]:
     from backend.ocr.ocr import extract_text_from_video
 
@@ -45,8 +49,11 @@ def extract_lines(video_bytes: bytes) -> list[dict]:
     ]
 
 
+"""Приводит записи OCR-кеша к формату ответа API.
+Для старых записей (OcrChunk) копирует start_sec в обе границы интервала.
+У записей нового формата (RAG) сохраняет исходные start и end.
+"""
 def normalize_cached_lines(chunks: list[dict]) -> list[dict]:
-    """Поддерживает старый формат OcrChunk и новый формат RAG."""
     lines = []
 
     for chunk in chunks:
@@ -67,6 +74,10 @@ def normalize_cached_lines(chunks: list[dict]) -> list[dict]:
     return lines
 
 
+"""Возвращает текст загруженного видео с таймкодами.
+Проверяет кеш под блокировкой, общей для распознавателя процесса.
+При промахе выполняет OCR в рабочем потоке и сохраняет результат.
+"""
 @router.post("/recognize")
 async def recognize(video: UploadFile):
     video_bytes = await video.read()
@@ -76,8 +87,6 @@ async def recognize(video: UploadFile):
     cache = VideoCache(host=CACHE_HOST, port=CACHE_PORT)
 
     try:
-        # Один Reader используется одним вызовом OCR за раз. Повторный
-        # запрос после ожидания сможет прочитать уже заполненный кеш.
         async with ocr_lock:
             cached = await cache.get_cached_chunks(video_bytes)
             if cached is not None:
