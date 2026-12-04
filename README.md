@@ -3,7 +3,7 @@ AI-Agent for generating answers based on video subtitles
 
 ## Collaborators and their responsibilities:
 - Simonov I.A. - OCR + DBs + orchestration
-- Ulyanov L.V. - Service + RAG-agent + vectorization
+- Ulyanov L.V. - Service + RAG-agent + Telegram Bot
 
 ## Technology stack:
 - Docker
