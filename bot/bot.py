@@ -1,3 +1,5 @@
+# Запускает Telegram-бота, принимает видеофайлы и отправляет вопросы к выбранному видео.
+
 import asyncio
 import logging
 import os
@@ -23,6 +25,7 @@ logger = logging.getLogger(__name__)
 
 
 def video_url(user_id: int, video_id: str) -> str:
+    """Формирует базовый URL API для одного видео пользователя."""
     return f"{RAG_API_URL}/users/{user_id}/videos/{video_id}"
 
 
@@ -32,6 +35,26 @@ async def recognize_video(
         video: Video,
         ocr_url: str,
 ) -> list[dict]:
+    """Скачивает видео из Telegram и передаёт его в сервис OCR.
+
+    Сохраняет байты во временный файл, возвращает указатель к началу
+    и отправляет файл в поле video multipart-запроса.
+
+    Args:
+        bot: Клиент Telegram, через который скачивается вложение.
+        http: Асинхронный клиент для запроса к сервису OCR.
+        video: Видеовложение из сообщения Telegram.
+        ocr_url: Полный адрес маршрута распознавания.
+
+    Returns:
+        Строки с текстом и таймкодами из поля lines ответа OCR.
+
+    Raises:
+        TelegramAPIError: Telegram отклонил запрос на получение файла.
+        httpx.HTTPError: Сбой HTTP-запроса или ошибочный статус ответа OCR.
+        ValueError: Ответ OCR не удалось декодировать как JSON.
+        KeyError: В ответе OCR отсутствует поле lines.
+    """
     with TemporaryFile() as file:
         await bot.download(video, destination=file)
         file.seek(0)
@@ -53,6 +76,7 @@ async def recognize_video(
 
 @router.message(CommandStart())
 async def start(message: Message):
+    """Отправляет инструкцию по загрузке видео и выбору ролика через /videos."""
     await message.answer(
         "Отправь видеофайл или ссылку на ролик YouTube отдельным сообщением. "
         "После обработки открой /videos, выбери ролик и задай вопрос."
@@ -66,6 +90,18 @@ async def handle_video(
         http: httpx.AsyncClient,
         ocr_url: str,
 ):
+    """Распознаёт текст в видеовложении и отправляет строки на индексацию.
+
+    Выбирает название из имени файла, подписи или даты сообщения. Использует
+    file_unique_id как идентификатор ролика в каталоге пользователя. Если
+    текст отсутствует или обработка завершилась ошибкой, сообщает об этом в чат.
+
+    Args:
+        message: Сообщение с вложением video.
+        bot: Клиент Telegram для скачивания файла.
+        http: HTTP-клиент для распознавания и индексации.
+        ocr_url: Полный адрес маршрута OCR.
+    """
     video = message.video
     title = (
             video.file_name
@@ -105,6 +141,17 @@ async def handle_question(
         http: httpx.AsyncClient,
         selection: Redis,
 ):
+    """Запрашивает у backend ответ по видео и отправляет его пользователю.
+
+    При ответе на сообщение с видео берёт ID из вложения. В остальных
+    случаях читает выбор из Redis. На время запроса показывает «Думаю»,
+    затем пытается удалить статус и отправляет ответ частями по 2000 символов.
+
+    Args:
+        message: Текстовое сообщение с вопросом.
+        http: HTTP-клиент для запроса к маршруту вопросов.
+        selection: Клиент Redis с выбором активного видео пользователя.
+    """
     user_id = message.from_user.id
     original = message.reply_to_message
 
@@ -156,6 +203,15 @@ async def handle_question(
 
 
 async def main():
+    """Настраивает клиентов приложения и запускает получение обновлений Telegram.
+
+    Сначала подключает обработчики меню и YouTube, затем общий обработчик
+    текста. Передаёт клиент Redis, HTTP-клиент и адреса backend обработчикам
+    через диспетчер aiogram. При выходе закрывает клиентов.
+
+    Raises:
+        KeyError: В окружении отсутствует BOT_TOKEN.
+    """
     logging.basicConfig(level=logging.INFO)
 
     token = os.environ["BOT_TOKEN"]

@@ -1,3 +1,5 @@
+# Координирует индексацию видео, чтение каталога и ответы через Milvus или Chroma.
+
 import hashlib
 import json
 import logging
@@ -16,6 +18,19 @@ logger = logging.getLogger(__name__)
 
 
 def open_catalog() -> sqlite3.Connection:
+    """Открывает каталог видео и при необходимости создаёт таблицу videos.
+
+    Для каждой пары «владелец — видео» каталог хранит название,
+    активную ревизию индекса и число фрагментов. За закрытие соединения
+    отвечает вызывающий код.
+
+    Returns:
+        Соединение SQLite с доступом к полям результата по имени.
+
+    Raises:
+        OSError: Не удалось создать каталог для файла базы.
+        sqlite3.Error: Не удалось открыть базу или подготовить таблицу.
+    """
     CATALOG_PATH.parent.mkdir(parents=True, exist_ok=True)
 
     db = sqlite3.connect(CATALOG_PATH)
@@ -36,6 +51,7 @@ def open_catalog() -> sqlite3.Connection:
 
 
 def get_video_store(user_id: int):
+    """Открывает коллекцию RAG-документов указанного пользователя в Milvus."""
     return VideoVectorStore(
         user_id=user_id,
         embeddings=model.get_embeddings(),
@@ -45,10 +61,31 @@ def get_video_store(user_id: int):
 
 
 def has_local_chroma() -> bool:
+    """Проверяет наличие файла chroma.sqlite3 в каталоге локального индекса."""
     return (Path(model.CHROMA_DIR) / "chroma.sqlite3").is_file()
 
 
 def index_video(key: str, lines: list[dict], title: str | None = None) -> int:
+    """Индексирует видео и регистрирует актуальную версию его фрагментов.
+
+    Без DB_HOST передаёт строки в локальную Chroma. Для Milvus вычисляет
+    ревизию по модели эмбеддингов и документам. Если ревизия уже активна,
+    обновляет название. Новую ревизию публикует в каталоге SQLite только
+    после записи документов, затем пытается удалить старые векторы.
+
+    Args:
+        key: Ключ в формате «идентификатор пользователя:идентификатор видео».
+        lines: Строки субтитров с полями text, start и end.
+        title: Название видео в меню пользователя.
+
+    Returns:
+        Количество фрагментов подготовленной ревизии.
+
+    Raises:
+        ValueError: В режиме Milvus в ключе отсутствует двоеточие
+            или идентификатор владельца нельзя преобразовать в число.
+        sqlite3.Error: Не удалось прочитать или обновить каталог видео.
+    """
     if not DB_HOST:
         return model.index_video(key, lines, title)
 
@@ -123,6 +160,21 @@ def index_video(key: str, lines: list[dict], title: str | None = None) -> int:
 
 
 def list_videos(user_id: int) -> list[dict]:
+    """Возвращает каталог видео одного пользователя.
+
+    В режиме Milvus объединяет записи SQLite с видео из существующей
+    локальной Chroma. При совпадении идентификатора берёт запись SQLite.
+
+    Args:
+        user_id: Идентификатор владельца видео.
+
+    Returns:
+        Записи с полями video_id и title, отсортированные по названию,
+        затем по идентификатору.
+
+    Raises:
+        sqlite3.Error: Не удалось прочитать каталог SQLite в режиме Milvus.
+    """
     if not DB_HOST:
         return model.list_videos(user_id)
 
@@ -147,6 +199,25 @@ def list_videos(user_id: int) -> list[dict]:
 
 
 def ask(key: str, question: str) -> dict:
+    """Находит источники по выбранному видео и получает по ним ответ модели.
+
+    В Milvus ограничивает поиск коллекцией пользователя, идентификатором
+    видео и активной ревизией из SQLite. Если видео отсутствует в каталоге,
+    проверяет локальную Chroma при наличии её файла.
+
+    Args:
+        key: Составной ключ в формате «пользователь:видео».
+        question: Вопрос пользователя для поиска и генерации ответа.
+
+    Returns:
+        Словарь с полями answer и sources. Если фрагменты отсутствуют,
+        список sources будет пустым.
+
+    Raises:
+        ValueError: В режиме Milvus ключ нельзя разделить по двоеточию
+            или идентификатор пользователя нельзя преобразовать в число.
+        sqlite3.Error: Не удалось прочитать ревизию видео из каталога.
+    """
     if not DB_HOST:
         return model.ask(key, question)
 
