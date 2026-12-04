@@ -3,45 +3,45 @@ x-milvus-image: &milvus-image milvusdb/milvus:v3.0.5
 services:
   bot:
     build:
-      context: .
+      context: bot
       dockerfile: Dockerfile
     environment:
       BOT_TOKEN: ${BOT_TOKEN:-${TELEGRAM_TOKEN:-}}
       REDIS_URL: redis://redis:6379/0
-      RAG_API_URL: http://api:8000
-      OCR_URL: http://api:8000/recognize
+      RAG_API_URL: http://backend:8000
+      OCR_URL: http://backend:8000/recognize
+      PAGE_SIZE: 5
     depends_on:
-      api:
+      backend:
         condition: service_started
       redis:
         condition: service_healthy
     networks:
       - app-network
 
-  api:
+  backend:
     build:
-      context: .
+      context: backend
       dockerfile: Dockerfile
-    command:
-      - uvicorn
-      - app.api:app
-      - --host
-      - 0.0.0.0
-      - --port
-      - "8000"
-      - --workers
-      - "1"
     environment:
       CACHE_HOST: redis
       CACHE_PORT: "6379"
       DB_HOST: standalone
       DB_PORT: "19530"
+      EMBED_MODEL: BAAI/bge-m3
       EMBED_DEVICE: ${EMBED_DEVICE:-cpu}
       LLM_MODEL: "ollama:qwen3.5:9b"
       OLLAMA_HOST: "http://ollama:11434"
       DASHSCOPE_API_KEY: ${DASHSCOPE_API_KEY:-}
       VIDEO_CATALOG: /data/video_catalog.sqlite3
+      SAMPLE_INTERVAL_SEC: 1.0
+      MIN_CONFIDENCE: 0.5
+      DEDUP_THRESHOLD: 0.8
       CHROMA_DIR: /data/chroma_db
+      CHUNK_SECONDS: 40
+      CHUNK_CHARS: 800
+      OVERLAP_LINES: 1
+      TOP_K: 5
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:

@@ -1,3 +1,5 @@
+# Настраивает коллекции Milvus пользователя для хранения и гибридного поиска фрагментов.
+
 import logging
 
 from langchain_core.documents import Document
@@ -7,7 +9,6 @@ from langchain_milvus.function import BM25BuiltInFunction
 
 
 logger = logging.getLogger(__name__)
-
 
 class VideoVectorStore:
     def __init__(
@@ -22,6 +23,10 @@ class VideoVectorStore:
         self.embeddings = embeddings
         self.connection_args = {"uri": f"http://{host}:{port}"}
 
+    """Создаёт клиент LangChain для выбранной коллекции Milvus.
+    Плотные векторы вычисляет модель эмбеддингов. 
+    Разреженные векторы для поиска по словам формирует встроенная функция BM25 по полю text.
+    """
     def _get_store(
         self,
         drop_old: bool = False,
@@ -47,13 +52,14 @@ class VideoVectorStore:
             ],
         )
 
+    """Открывает коллекцию RAG-документов текущего пользователя."""
     def document_store(self) -> Milvus:
         return self._get_store(
             collection_name=f"rag_videos_{self.user_id}",
         )
 
+    """Записывает исходные OCR-фрагменты в коллекцию пользователя."""
     def add_chunks(self, chunks: list[dict]) -> None:
-        """Сохраняет OCR-фрагменты в исходном формате проекта."""
         if not chunks:
             return
 
@@ -70,8 +76,8 @@ class VideoVectorStore:
         self._get_store().add_texts(texts=texts, metadatas=metadatas)
         logger.info("Добавлено %s фрагментов в %s", len(chunks), self.collection_name)
 
+    """Ищет до k документов в коллекции исходных OCR-фрагментов пользователя."""
     def search(self, question: str, k: int = 3) -> list[Document]:
-        """Поиск по исходной коллекции OCR-фрагментов пользователя."""
         return self._get_store().similarity_search(
             question,
             k=k,

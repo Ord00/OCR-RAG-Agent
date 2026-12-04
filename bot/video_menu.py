@@ -1,3 +1,5 @@
+# Показывает каталог видео в Telegram и сохраняет выбор пользователя в Redis.
+
 import hashlib
 
 import httpx
@@ -13,16 +15,18 @@ from aiogram.types import (
 from redis.asyncio import Redis
 from redis.exceptions import RedisError
 
+from config import PAGE_SIZE
 
 router = Router()
-PAGE_SIZE = 8
 
 
 def active_key(user_id: int) -> str:
+    """Возвращает ключ Redis, в котором хранится ID выбранного пользователем видео."""
     return f"ocr-rag:active:{user_id}"
 
 
 def button_id(video_id: str) -> str:
+    """Сокращает ID видео до 32 шестнадцатеричных символов для кнопки Telegram."""
     # callback_data Telegram ограничена 64 байтами.
     return hashlib.sha256(video_id.encode()).hexdigest()[:32]
 
@@ -32,12 +36,29 @@ async def fetch_videos(
     api_url: str,
     user_id: int,
 ) -> list[dict]:
+    """Запрашивает каталог пользователя и возвращает записи из JSON-ответа API."""
     response = await http.get(f"{api_url}/users/{user_id}/videos")
     response.raise_for_status()
     return response.json()
 
 
 def menu(videos: list[dict], page: int) -> InlineKeyboardMarkup:
+    """Строит клавиатуру для одной страницы каталога.
+
+    Ограничивает номер страницы доступным диапазоном. Нумерация видео
+    продолжается между страницами. Стрелки появляются только для тех
+    направлений, в которых есть соседняя страница.
+
+    Args:
+        videos: Полный список записей с полями video_id и title.
+        page: Запрошенный номер страницы, начиная с нуля.
+
+    Returns:
+        Inline-клавиатура Telegram с кнопками выбора и навигации.
+
+    Raises:
+        KeyError: У отображаемой записи отсутствует video_id или title.
+    """
     last_page = (len(videos) - 1) // PAGE_SIZE
     page = max(0, min(page, last_page))
     start = page * PAGE_SIZE
@@ -70,6 +91,7 @@ def menu(videos: list[dict], page: int) -> InlineKeyboardMarkup:
 
 @router.message(Command("videos"), F.chat.type == ChatType.PRIVATE)
 async def show_videos(message: Message, http: httpx.AsyncClient, api_url: str):
+    """Показывает первую страницу каталога либо сообщает о пустом списке или сбое API."""
     try:
         videos = await fetch_videos(http, api_url, message.from_user.id)
     except httpx.HTTPError:
@@ -90,6 +112,18 @@ async def choose_video(
     api_url: str,
     selection: Redis,
 ):
+    """Обрабатывает нажатие кнопки выбора видео или перехода между страницами.
+
+    Повторно запрашивает каталог владельца, поскольку список мог измениться
+    после показа меню. Для page обновляет клавиатуру, для pick сопоставляет
+    хеш кнопки с записью каталога и сохраняет полный ID видео в Redis.
+
+    Args:
+        callback: Нажатие на кнопку меню Telegram.
+        http: Клиент для получения актуального списка видео.
+        api_url: Базовый URL backend.
+        selection: Клиент Redis для записи активного видео пользователя.
+    """
     message = callback.message
     await callback.answer()
 

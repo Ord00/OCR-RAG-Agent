@@ -1,3 +1,5 @@
+# Кеширует результаты OCR в Redis по SHA-256 содержимого видеофайла.
+
 import hashlib
 import json
 import logging
@@ -5,12 +7,14 @@ import logging
 from redis.asyncio import Redis
 from redis.exceptions import RedisError
 
+from backend.config import TTL_DAYS
+
 
 logger = logging.getLogger(__name__)
 
 
 class VideoCache:
-    def __init__(self, host: str, port: int, ttl_days: int = 7):
+    def __init__(self, host: str, port: int, ttl_days: int = TTL_DAYS):
         self.client = Redis(
             host=host,
             port=port,
@@ -18,11 +22,13 @@ class VideoCache:
         )
         self.ttl_seconds = ttl_days * 86400
 
+    """Строит ключ кеша по байтам видео независимо от имени файла."""
     @staticmethod
     def _key(video_bytes: bytes) -> str:
         digest = hashlib.sha256(video_bytes).hexdigest()
         return f"video:{digest}"
 
+    """Читает сохранённый результат распознавания видео."""
     async def get_cached_chunks(self, video_bytes: bytes) -> list[dict] | None:
         key = self._key(video_bytes)
 
@@ -42,6 +48,7 @@ class VideoCache:
             logger.exception("Не удалось прочитать OCR-кеш")
             return None
 
+    """Сохраняет фрагменты в Redis с заданным TTL."""
     async def set_cached_chunks(
         self,
         video_bytes: bytes,

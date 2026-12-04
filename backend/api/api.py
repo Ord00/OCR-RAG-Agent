@@ -1,3 +1,6 @@
+# Определяет HTTP-маршруты для индексации субтитров, списка видео и вопросов по видео.
+# Также подключает маршрут распознавания текста из загруженного видеофайла.
+
 import logging
 from threading import Lock
 from typing import Annotated
@@ -5,9 +8,9 @@ from typing import Annotated
 from fastapi import FastAPI, HTTPException, Path
 from pydantic import BaseModel, Field, StringConstraints, model_validator
 
-from rag import service
+from backend.service import service
 
-from .recognize import router as ocr_router
+from backend.ocr.recognize import router as ocr_router
 
 
 app = FastAPI(title="OCR-RAG service")
@@ -31,6 +34,7 @@ class Subtitle(BaseModel):
 
     @model_validator(mode="after")
     def check_interval(self):
+        """Проверяет, что конец субтитра не предшествует его началу."""
         if self.end < self.start:
             raise ValueError("Конец субтитра раньше начала")
         return self
@@ -77,6 +81,23 @@ class AnswerResponse(BaseModel):
     response_model=IndexResponse,
 )
 def index_subtitles(user_id: UserId, video_id: VideoId, body: IndexRequest):
+    """Индексирует субтитры видео для указанного пользователя.
+
+    Отбрасывает строки из одних пробелов. Остальные строки передаёт
+    сервису под ключом, объединяющим идентификаторы владельца и видео.
+
+    Args:
+        user_id: Идентификатор владельца видео.
+        video_id: Идентификатор видео в каталоге владельца.
+        body: Строки субтитров с таймкодами и необязательное название видео.
+
+    Returns:
+        IndexResponse с количеством фрагментов, полученных при индексации.
+
+    Raises:
+        HTTPException: Код 422, если все строки пустые, или 503 при сбое
+            индексации.
+    """
     lines = [line.model_dump() for line in body.lines if line.text.strip()]
 
     if not lines:
@@ -101,6 +122,7 @@ def index_subtitles(user_id: UserId, video_id: VideoId, body: IndexRequest):
     response_model=list[VideoItem],
 )
 def get_user_videos(user_id: UserId):
+    """Возвращает список видео пользователя или HTTP 503 при ошибке чтения."""
     try:
         with model_lock:
             return service.list_videos(user_id)
@@ -114,6 +136,7 @@ def get_user_videos(user_id: UserId):
     response_model=AnswerResponse,
 )
 def ask_question(user_id: UserId, video_id: VideoId, body: QuestionRequest):
+    """Возвращает ответ с источниками, HTTP 404 без источников или 503 при сбое."""
     try:
         with model_lock:
             result = service.ask(

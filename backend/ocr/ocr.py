@@ -1,12 +1,12 @@
-# Работа с OCR
+# Выбирает кадры видео через OpenCV и извлекает из них текст с таймкодами через EasyOCR.
 
 import cv2
 import easyocr
-import hashlib
 import numpy as np
 from dataclasses import dataclass
 from typing import List
 
+from backend.config import SAMPLE_INTERVAL_SEC, MIN_CONFIDENCE, DEDUP_THRESHOLD
 
 @dataclass
 class OcrChunk:
@@ -16,23 +16,22 @@ class OcrChunk:
     confidence: float
 
 
+"""Распознаёт текст на кадрах видео с заданным интервалом.
+Для каждого выбранного кадра объединяет уверенно распознанные надписи.
+Сравнивает полученный текст с последним сохранённым фрагментом, чтобы
+одна и та же надпись не записывалась при каждом чтении кадра.
+
+sample_interval_sec: интервал между проверяемыми кадрами в секундах.
+min_confidence: минимальная уверенность для отдельной надписи.
+dedup_threshold: порог сходства с предыдущим сохранённым текстом.
+"""
 def extract_text_from_video(
         video_path: str,
         ocr_reader: easyocr.Reader,
-        sample_interval_sec: float = 1.0,  # как часто сэмплировать кадры
-        min_confidence: float = 0.5,  # отбрасывать ненадёжные распознавания
-        dedup_threshold: float = 0.8,  # насколько похожим должен быть текст, чтобы считать дубликатом
+        sample_interval_sec: float = SAMPLE_INTERVAL_SEC,
+        min_confidence: float = MIN_CONFIDENCE,
+        dedup_threshold: float = DEDUP_THRESHOLD,
 ) -> List[OcrChunk]:
-    """
-    Извлекает уникальные текстовые фрагменты из видео.
-
-    Логика:
-    1. Читаем видео через OpenCV
-    2. Каждые `sample_interval_sec` секунд берём кадр
-    3. Прогоняем через EasyOCR, фильтруем по confidence
-    4. Сравниваем с предыдущим сохранённым текстом: если похож — пропускаем (это тот же слайд)
-    5. Сохраняем уникальные фрагменты с таймкодом
-    """
     cap = cv2.VideoCapture(video_path)
     if not cap.isOpened():
         raise ValueError(f"Не удалось открыть видео: {video_path}")
@@ -88,27 +87,26 @@ def extract_text_from_video(
     cap.release()
     return chunks
 
-
+"""Проверяет, повторяет ли кадр последнюю сохранённую надпись."""
 def _is_duplicate(new_text: str, last_text: str, threshold: float) -> bool:
-    """Простое сравнение: если новый текст содержит старый или они очень похожи — дубликат"""
     if not last_text:
         return False
-    # Нормализуем: убираем лишние пробелы, приводим к нижнему регистру
+
     a = " ".join(new_text.lower().split())
     b = " ".join(last_text.lower().split())
     if a == b:
         return True
-    # Если один текст является подстрокой другого (типично для слайдов с добавлением строк)
+
     if a in b or b in a:
         return True
-    # Можно добавить difflib.SequenceMatcher для более гибкого сравнения
+
     import difflib
     ratio = difflib.SequenceMatcher(None, a, b).ratio()
     return ratio >= threshold
 
 
+"""Форматирует целую часть секунд как минуты и секунды в виде MM:SS."""
 def _format_timecode(seconds: float) -> str:
-    """Преобразует секунды в 'MM:SS'."""
     mins = int(seconds // 60)
     secs = int(seconds % 60)
     return f"{mins:02d}:{secs:02d}"
