@@ -10,11 +10,11 @@ ENV PYTHONUNBUFFERED=1 \
 RUN apt-get update && apt-get install -y --no-install-recommends libgl1 libglib2.0-0 \
     && rm -rf /var/lib/apt/lists/*
 
-COPY app/api/requirements.txt ./
+COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 
 RUN python -c "import easyocr; easyocr.Reader(['ru', 'en'], gpu=False); from sentence_transformers import SentenceTransformer; SentenceTransformer('BAAI/bge-m3')"
 
-COPY ../backend/ ./
+COPY . ./
 
-CMD ["python", "-m", "uvicorn", "api.api:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1"]
+CMD ["python", "-m", "uvicorn", "backend.api.api:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1"]

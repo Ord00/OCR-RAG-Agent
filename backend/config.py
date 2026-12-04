@@ -8,7 +8,7 @@ CACHE_PORT = int(os.getenv("CACHE_PORT", "6379"))
 TTL_DAYS = int(os.getenv("TTL_DAYS", "7"))
 
 # milvus
-DB_HOST = os.getenv("DB_HOST", "localhost")
+DB_HOST = os.getenv("DB_HOST")
 DB_PORT = int(os.getenv("DB_PORT", "19530"))
 
 # ocr

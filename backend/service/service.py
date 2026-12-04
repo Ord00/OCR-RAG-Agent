@@ -3,6 +3,7 @@ import json
 import logging
 import sqlite3
 from contextlib import closing
+from pathlib import Path
 
 from backend.config import DB_PORT
 from backend.db.milvus import VideoVectorStore

@@ -8,11 +8,11 @@ services:
     environment:
       BOT_TOKEN: ${BOT_TOKEN:-${TELEGRAM_TOKEN:-}}
       REDIS_URL: redis://redis:6379/0
-      RAG_API_URL: http://api:8000
-      OCR_URL: http://api:8000/recognize
+      RAG_API_URL: http://backend:8000
+      OCR_URL: http://backend:8000/recognize
       PAGE_SIZE: 5
     depends_on:
-      api:
+      backend:
         condition: service_started
       redis:
         condition: service_healthy
