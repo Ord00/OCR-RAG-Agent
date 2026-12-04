@@ -10,6 +10,7 @@ COPY requirements.txt ./
 COPY youtube/requirements.txt ./youtube/
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY . ./
+COPY youtube/*.py ./youtube/
+COPY *.py ./
 
 CMD ["python", "-m", "bot"]
