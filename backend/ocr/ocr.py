@@ -2,11 +2,11 @@
 
 import cv2
 import easyocr
-import hashlib
 import numpy as np
 from dataclasses import dataclass
 from typing import List
 
+from backend.config import SAMPLE_INTERVAL_SEC, MIN_CONFIDENCE, DEDUP_THRESHOLD
 
 @dataclass
 class OcrChunk:
@@ -16,13 +16,12 @@ class OcrChunk:
     confidence: float
 
 
-# TODO перенести в env.
 def extract_text_from_video(
         video_path: str,
         ocr_reader: easyocr.Reader,
-        sample_interval_sec: float = 1.0,  # как часто сэмплировать кадры
-        min_confidence: float = 0.5,  # отбрасывать ненадёжные распознавания
-        dedup_threshold: float = 0.8,  # насколько похожим должен быть текст, чтобы считать дубликатом
+        sample_interval_sec: float = SAMPLE_INTERVAL_SEC,  # как часто сэмплировать кадры
+        min_confidence: float = MIN_CONFIDENCE,  # отбрасывать ненадёжные распознавания
+        dedup_threshold: float = DEDUP_THRESHOLD,  # насколько похожим должен быть текст, чтобы считать дубликатом
 ) -> List[OcrChunk]:
     """
     Извлекает уникальные текстовые фрагменты из видео.

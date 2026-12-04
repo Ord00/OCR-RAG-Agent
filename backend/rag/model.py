@@ -10,15 +10,8 @@ from langchain_core.documents import Document
 from langchain_core.output_parsers import StrOutputParser
 from langchain_core.prompts import ChatPromptTemplate
 
-EMBED_MODEL = os.getenv("EMBED_MODEL", "BAAI/bge-m3")
-EMBED_DEVICE = os.getenv("EMBED_DEVICE", "cuda")
-LLM_MODEL = os.getenv("LLM_MODEL", "ollama:qwen3.5:9b")
-CHROMA_DIR = os.getenv("CHROMA_DIR", "./chroma_db")
-
-CHUNK_SECONDS = float(os.getenv("CHUNK_SECONDS", "40"))
-CHUNK_CHARS = int(os.getenv("CHUNK_CHARS", "800"))
-OVERLAP_LINES = int(os.getenv("OVERLAP_LINES", "1"))
-TOP_K = int(os.getenv("TOP_K", "5"))
+from backend.config import (EMBED_MODEL, EMBED_DEVICE, LLM_MODEL, CHROMA_DIR,
+                            CHUNK_SECONDS, CHUNK_CHARS, OVERLAP_LINES, TOP_K)
 
 
 def _ts(sec: float) -> str:

@@ -5,13 +5,14 @@ import logging
 from redis.asyncio import Redis
 from redis.exceptions import RedisError
 
+from backend.config import TTL_DAYS
+
 
 logger = logging.getLogger(__name__)
 
 
 class VideoCache:
-    # TODO понять, нужно ли это переносить в env.
-    def __init__(self, host: str, port: int, ttl_days: int = 7):
+    def __init__(self, host: str, port: int, ttl_days: int = TTL_DAYS):
         self.client = Redis(
             host=host,
             port=port,

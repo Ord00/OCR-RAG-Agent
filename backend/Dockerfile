@@ -1,4 +1,3 @@
-# TODO понять, нужно ли здесь --no-cache-dir + проанализировать код.
 FROM python:3.11-slim
 
 WORKDIR /app

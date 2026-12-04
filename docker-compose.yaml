@@ -1,7 +1,6 @@
 x-milvus-image: &milvus-image milvusdb/milvus:v3.0.5
 
 services:
-  # TODO разобраться, почему используется один и тот же Dockerfile для двух микросервисов.
   bot:
     build:
       context: bot
@@ -11,6 +10,7 @@ services:
       REDIS_URL: redis://redis:6379/0
       RAG_API_URL: http://api:8000
       OCR_URL: http://api:8000/recognize
+      PAGE_SIZE: 5
     depends_on:
       api:
         condition: service_started
@@ -28,12 +28,20 @@ services:
       CACHE_PORT: "6379"
       DB_HOST: standalone
       DB_PORT: "19530"
+      EMBED_MODEL: BAAI/bge-m3
       EMBED_DEVICE: ${EMBED_DEVICE:-cpu}
       LLM_MODEL: "ollama:qwen3.5:9b"
       OLLAMA_HOST: "http://ollama:11434"
       DASHSCOPE_API_KEY: ${DASHSCOPE_API_KEY:-}
       VIDEO_CATALOG: /data/video_catalog.sqlite3
+      SAMPLE_INTERVAL_SEC: 1.0
+      MIN_CONFIDENCE: 0.5
+      DEDUP_THRESHOLD: 0.8
       CHROMA_DIR: /data/chroma_db
+      CHUNK_SECONDS: 40
+      CHUNK_CHARS: 800
+      OVERLAP_LINES: 1
+      TOP_K: 5
       HF_TOKEN: ${HF_TOKEN}
     extra_hosts:
       - "host.docker.internal:host-gateway"

@@ -14,12 +14,12 @@ from redis.exceptions import RedisError
 
 import video_menu
 from youtube.youtube import router as youtube_router
+from config import RAG_API_URL
 
 router = Router()
 router.message.filter(F.chat.type == ChatType.PRIVATE)
 
 logger = logging.getLogger(__name__)
-RAG_API_URL = os.getenv("RAG_API_URL", "http://127.0.0.1:8000").rstrip("/")
 
 
 def video_url(user_id: int, video_id: str) -> str:

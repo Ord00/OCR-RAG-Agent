@@ -13,9 +13,9 @@ from aiogram.types import (
 from redis.asyncio import Redis
 from redis.exceptions import RedisError
 
+from config import PAGE_SIZE
 
 router = Router()
-PAGE_SIZE = 8
 
 
 def active_key(user_id: int) -> str:

@@ -32,7 +32,6 @@ class VideoVectorStore:
             output_field_names="sparse",
         )
 
-        # TODO понять, нужно ли это переносить в env.
         return Milvus(
             embedding_function=self.embeddings,
             builtin_function=bm25,
