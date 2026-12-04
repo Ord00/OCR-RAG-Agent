@@ -8,6 +8,7 @@ from aiogram import Bot, Dispatcher, F, Router
 from aiogram.enums import ChatType
 from aiogram.filters import CommandStart
 from aiogram.types import Message, Video
+from aiogram.exceptions import TelegramAPIError
 from redis.asyncio import Redis
 from redis.exceptions import RedisError
 
@@ -26,10 +27,10 @@ def video_url(user_id: int, video_id: str) -> str:
 
 
 async def recognize_video(
-    bot: Bot,
-    http: httpx.AsyncClient,
-    video: Video,
-    ocr_url: str,
+        bot: Bot,
+        http: httpx.AsyncClient,
+        video: Video,
+        ocr_url: str,
 ) -> list[dict]:
     with TemporaryFile() as file:
         await bot.download(video, destination=file)
@@ -60,16 +61,16 @@ async def start(message: Message):
 
 @router.message(F.video)
 async def handle_video(
-    message: Message,
-    bot: Bot,
-    http: httpx.AsyncClient,
-    ocr_url: str,
+        message: Message,
+        bot: Bot,
+        http: httpx.AsyncClient,
+        ocr_url: str,
 ):
     video = message.video
     title = (
-        video.file_name
-        or message.caption
-        or f"Видео от {message.date:%d.%m.%Y %H:%M}"
+            video.file_name
+            or message.caption
+            or f"Видео от {message.date:%d.%m.%Y %H:%M}"
     )[:256]
 
     url = video_url(message.from_user.id, video.file_unique_id)
@@ -100,9 +101,9 @@ async def handle_video(
 
 @router.message(F.text)
 async def handle_question(
-    message: Message,
-    http: httpx.AsyncClient,
-    selection: Redis,
+        message: Message,
+        http: httpx.AsyncClient,
+        selection: Redis,
 ):
     user_id = message.from_user.id
     original = message.reply_to_message
@@ -126,6 +127,7 @@ async def handle_question(
     if not 1 <= len(question) <= 4000:
         await message.answer("Введи вопрос длиной от 1 до 4000 символов.")
         return
+    status = await message.answer("Думаю")
 
     try:
         response = await http.post(
@@ -134,16 +136,20 @@ async def handle_question(
         )
 
         if response.status_code == 404:
-            await message.answer("Видео недоступно. Выбери другое через /videos.")
-            return
-
-        response.raise_for_status()
-        answer = response.json()["answer"]
+            answer = "Видео недоступно. Выбери другое через /videos."
+        else:
+            response.raise_for_status()
+            answer = response.json()["answer"]
 
     except (httpx.HTTPError, ValueError, KeyError):
         logger.exception("Не удалось получить ответ по видео %s", video_id)
-        await message.answer("Сервис ответов временно недоступен. Попробуй позже.")
-        return
+        answer = "Сервис ответов временно недоступен. Попробуй позже."
+
+    finally:
+        try:
+            await status.delete()
+        except TelegramAPIError:
+            logger.warning("Не удалось удалить статус", exc_info=True)
 
     for offset in range(0, len(answer), 2000):
         await message.answer(answer[offset:offset + 2000])
