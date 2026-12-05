@@ -52,13 +52,13 @@ class VideoVectorStore:
             ],
         )
 
-    """Открывает коллекцию RAG-документов текущего пользователя."""
+    """Открывает коллекцию документов текущего пользователя."""
     def document_store(self) -> Milvus:
         return self._get_store(
             collection_name=f"rag_videos_{self.user_id}",
         )
 
-    """Записывает исходные OCR-фрагменты в коллекцию пользователя."""
+    """Записывает готовые RAG-чанки в коллекцию пользователя."""
     def add_chunks(self, chunks: list[dict]) -> None:
         if not chunks:
             return
@@ -76,7 +76,7 @@ class VideoVectorStore:
         self._get_store().add_texts(texts=texts, metadatas=metadatas)
         logger.info("Добавлено %s фрагментов в %s", len(chunks), self.collection_name)
 
-    """Ищет до k документов в коллекции исходных OCR-фрагментов пользователя."""
+    """Ищет до k документов в коллекции RAG-чанков пользователя."""
     def search(self, question: str, k: int = 3) -> list[Document]:
         return self._get_store().similarity_search(
             question,
